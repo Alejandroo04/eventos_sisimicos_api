@@ -6,6 +6,21 @@
 #   docker-compose.observability.yml  (L2: prometheus, grafana)
 #   docker-compose.analytics.yml      (L4: export Parquet)
 
+# Shared application environment. Defaults make the stack start from zero with
+# no .env file; a local .env (copied from .env.example) overrides these.
+x-app-env: &app-env
+  MONGO_URI: ${MONGO_URI:-mongodb://mongodb:27017}
+  MONGO_DB: ${MONGO_DB:-quipux_sismos}
+  REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+  USGS_FEED_URL: ${USGS_FEED_URL:-https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_hour.geojson}
+  POLL_INTERVAL_SECONDS: ${POLL_INTERVAL_SECONDS:-180}
+  USGS_REQUEST_TIMEOUT_SECONDS: ${USGS_REQUEST_TIMEOUT_SECONDS:-10}
+  USGS_MAX_RETRIES: ${USGS_MAX_RETRIES:-3}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  CACHE_TTL_SECONDS: ${CACHE_TTL_SECONDS:-45}
+  EVENTS_STREAM: ${EVENTS_STREAM:-earthquakes:new}
+  LIVE_STREAM: ${LIVE_STREAM:-earthquakes:live}
+
 services:
   mongodb:
     image: mongo:7
@@ -39,6 +54,22 @@ services:
       timeout: 5s
       retries: 5
       start_period: 5s
+
+  ingestion:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.app
+    image: quipux-app
+    container_name: quipux-ingestion
+    profiles: ["core"]
+    restart: unless-stopped
+    environment: *app-env
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["python", "-m", "src.workers.ingestion_main"]
 
 volumes:
   mongo_data:

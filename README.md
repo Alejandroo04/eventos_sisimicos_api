@@ -46,13 +46,19 @@ Detalle completo de la estructura en la sección 5 de [`PLAN.md`](PLAN.md).
    ```
 
    El núcleo completo (a medida que se implementan las fases) se levanta con el perfil
-   `core`:
+   `core`. Hoy incluye MongoDB, Redis y el **worker de ingesta**, que crea los índices,
+   consulta el feed USGS cada `POLL_INTERVAL_SECONDS` (180 s) y hace upsert con dedup
+   por `event_id`:
 
    ```bash
    docker compose --profile core up
    ```
 
-3. Crea los índices de MongoDB (idempotente; puede ejecutarse las veces que haga falta):
+   El compose trae valores por defecto, así que arranca desde cero aunque no exista
+   `.env`.
+
+3. (Opcional) Crea los índices de MongoDB manualmente. Es idempotente y el worker de
+   ingesta ya lo hace al arrancar:
 
    ```bash
    python -m scripts.init_db
@@ -81,4 +87,8 @@ Consulta [`.env.example`](.env.example) para el listado de variables.
   estructurado (structlog/JSON), modelos Pydantic v2 (`earthquake`, `metric`,
   `report`), cliente Motor singleton con lifespan, índices idempotentes e
   interfaces de repositorio (Protocols, DIP).
-- [ ] Fases 2–10 — ver [`PLAN.md`](PLAN.md).
+- [x] **Fase 2** — Cliente USGS (httpx con timeout + reintentos), `EarthquakeRepository`
+  con upsert/dedup por `event_id`, servicio de ingesta (poll periódico, transform
+  GeoJSON→dominio, emisión de eventos nuevos vía handler inyectado), worker
+  dockerizado y servicio `ingestion` en compose.
+- [ ] Fases 3–10 — ver [`PLAN.md`](PLAN.md).
