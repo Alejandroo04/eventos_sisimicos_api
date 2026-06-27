@@ -13,6 +13,7 @@ import contextlib
 import signal
 
 import structlog
+from prometheus_client import start_http_server
 
 from src.clients.usgs_client import USGSClient
 from src.config.logging import configure_logging, get_logger
@@ -30,6 +31,10 @@ async def main() -> None:
     configure_logging(settings.log_level)
     structlog.contextvars.bind_contextvars(service="ingestion")
     logger = get_logger("workers.ingestion")
+
+    # Expose worker metrics for Prometheus to scrape (L2).
+    start_http_server(settings.metrics_port, addr="0.0.0.0")
+    logger.info("metrics_server_started", port=settings.metrics_port)
 
     stop_event = asyncio.Event()
     loop = asyncio.get_running_loop()

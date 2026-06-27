@@ -109,7 +109,13 @@ Consulta [`.env.example`](.env.example) para el listado de variables.
   configurable, degradación elegante si Redis falla) y logging estructurado con contexto
   (`service`, `run_id` en la ingesta; `service`, `request_id` por petición en la API).
   Cliente Motor como pool único (singleton) y Pydantic v2 en toda la frontera.
-- [ ] Fases 7–10 — ver [`PLAN.md`](PLAN.md).
+- [x] **Fase 7 (L2)** — Observabilidad: API instrumentada con Prometheus en
+  `/internal/metrics`, métricas custom en ingesta/procesamiento (`events_ingested_total`,
+  `events_processed_total`, `processing_latency_seconds`, `usgs_request_seconds`,
+  `earthquake_magnitude`) expuestas por el worker, y overlay
+  `docker-compose.observability.yml` con Prometheus + Grafana (datasource y dashboard
+  provisionados).
+- [ ] Fases 8–10 — ver [`PLAN.md`](PLAN.md).
 
 ## API
 
@@ -139,6 +145,21 @@ duplica). Para dispararlo manualmente:
 ```bash
 docker exec quipux-airflow-scheduler airflow dags trigger hourly_report
 ```
+
+## Observabilidad (L2)
+
+Overlay opcional con Prometheus + Grafana:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.observability.yml \
+    --profile core --profile observability up
+```
+
+- Prometheus en `http://localhost:9090` (scrapea la API en `/internal/metrics` y el
+  worker de ingesta en `:9001`).
+- Grafana en `http://localhost:3000` (`admin`/`admin`) con datasource y dashboard
+  "Quipux — Eventos sísmicos" provisionados (eventos ingeridos, latencia de
+  procesamiento, magnitud promedio, latencia USGS).
 
 Filtros de `/earthquakes`: `min_magnitude`, `max_magnitude`, `start_time`, `end_time`
 (ISO 8601), `region`, `location` (substring case-insensitive), `sort_by` ∈

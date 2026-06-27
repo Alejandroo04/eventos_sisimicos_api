@@ -19,6 +19,7 @@ from tenacity import (
 )
 
 from src.config.logging import get_logger
+from src.observability.metrics import usgs_request_seconds
 
 logger = get_logger(__name__)
 
@@ -60,13 +61,15 @@ class USGSClient:
                 response.raise_for_status()
 
         assert response is not None  # reraise=True guarantees success or raise
+        elapsed = time.monotonic() - start
+        usgs_request_seconds.observe(elapsed)
         data = response.json()
         features = data.get("features", [])
         logger.info(
             "usgs_fetch",
             status=response.status_code,
             features=len(features),
-            latency_ms=round((time.monotonic() - start) * 1000, 1),
+            latency_ms=round(elapsed * 1000, 1),
         )
         return features
 

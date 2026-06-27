@@ -15,6 +15,11 @@ from collections.abc import Awaitable, Callable
 
 from src.config.logging import get_logger
 from src.models.earthquake import Earthquake
+from src.observability.metrics import (
+    earthquake_magnitude,
+    events_processed_total,
+    processing_latency_seconds,
+)
 from src.services.metrics_service import MetricsService
 
 logger = get_logger(__name__)
@@ -39,7 +44,11 @@ class ProcessingService:
         if earthquake.magnitude is None:
             return
 
-        await self.metrics_service.record(earthquake)
+        with processing_latency_seconds.time():
+            await self.metrics_service.record(earthquake)
+
+        events_processed_total.inc()
+        earthquake_magnitude.observe(earthquake.magnitude)
 
         if self.on_live is not None:
             await self.on_live(earthquake)

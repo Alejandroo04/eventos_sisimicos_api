@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     # --- Cache ---
     cache_ttl_seconds: int = Field(default=45, ge=0)
 
+    # --- Observability (L2) ---
+    metrics_port: int = Field(default=9001, ge=1, le=65535)
+
     # --- Event streams (Redis Streams, L3) ---
     events_stream: str = "earthquakes:new"
     live_stream: str = "earthquakes:live"

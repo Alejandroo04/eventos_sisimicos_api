@@ -14,6 +14,7 @@ from uuid import uuid4
 import structlog
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from prometheus_fastapi_instrumentator import Instrumentator
 from pymongo.errors import PyMongoError
 from redis.asyncio import from_url as redis_from_url
 
@@ -77,3 +78,7 @@ app.include_router(health.router)
 app.include_router(earthquakes.router)
 app.include_router(metrics.router)
 app.include_router(reports.router)
+
+# Prometheus metrics for the API at /internal/metrics (avoids clashing with the
+# business /metrics endpoint).
+Instrumentator().instrument(app).expose(app, endpoint="/internal/metrics", include_in_schema=False)

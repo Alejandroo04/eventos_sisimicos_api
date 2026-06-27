@@ -26,6 +26,7 @@ import structlog
 from src.clients.usgs_client import USGSClient
 from src.config.logging import get_logger
 from src.models.earthquake import Earthquake
+from src.observability.metrics import events_ingested_total
 from src.repositories.base import EarthquakeRepository
 
 logger = get_logger(__name__)
@@ -73,6 +74,7 @@ class IngestionService:
                 earthquake = Earthquake.from_feature(feature)
             except (KeyError, TypeError, ValueError) as exc:
                 errors += 1
+                events_ingested_total.labels(outcome="error").inc()
                 logger.warning("ingest_transform_error", error=str(exc))
                 continue
 
@@ -80,14 +82,17 @@ class IngestionService:
                 is_new = await self.repository.upsert(earthquake)
             except Exception as exc:  # isolate per-event failures
                 errors += 1
+                events_ingested_total.labels(outcome="error").inc()
                 logger.warning("ingest_upsert_error", event_id=earthquake.event_id, error=str(exc))
                 continue
 
             if is_new:
                 new += 1
+                events_ingested_total.labels(outcome="new").inc()
                 await self._emit(earthquake)
             else:
                 updated += 1
+                events_ingested_total.labels(outcome="updated").inc()
 
         stats = IngestionStats(received=len(features), new=new, updated=updated, errors=errors)
         logger.info(
