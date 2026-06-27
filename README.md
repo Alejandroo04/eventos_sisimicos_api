@@ -52,6 +52,12 @@ Detalle completo de la estructura en la sección 5 de [`PLAN.md`](PLAN.md).
    docker compose --profile core up
    ```
 
+3. Crea los índices de MongoDB (idempotente; puede ejecutarse las veces que haga falta):
+
+   ```bash
+   python -m scripts.init_db
+   ```
+
 ## Entorno local de desarrollo (lint y tests)
 
 ```bash
@@ -71,5 +77,8 @@ Consulta [`.env.example`](.env.example) para el listado de variables.
 ## Estado de las fases
 
 - [x] **Fase 0** — Setup del repositorio (estructura, compose base, tooling).
-- [ ] **Fase 1** — Núcleo de datos (config, logging, modelos, Mongo, índices).
+- [x] **Fase 1** — Núcleo de datos: configuración (pydantic-settings), logging
+  estructurado (structlog/JSON), modelos Pydantic v2 (`earthquake`, `metric`,
+  `report`), cliente Motor singleton con lifespan, índices idempotentes e
+  interfaces de repositorio (Protocols, DIP).
 - [ ] Fases 2–10 — ver [`PLAN.md`](PLAN.md).
