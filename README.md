@@ -4,7 +4,8 @@ Sistema que consume el feed público de USGS, procesa eventos sísmicos en (near
 real, los persiste en MongoDB, genera reportes periódicos con Airflow y lo expone vía
 FastAPI. Todo el stack se levanta con Docker Compose.
 
-> Documento maestro del proyecto: [`PLAN.md`](PLAN.md). El desarrollo avanza por fases.
+> El desarrollo se realizó por fases incrementales (ver el historial de commits y la
+> sección "Estado de las fases").
 
 ## Stack
 
@@ -29,7 +30,7 @@ docs/           diagrama y documentación de arquitectura
 scripts/        utilidades (p. ej. bootstrap de índices)
 ```
 
-Detalle completo de la estructura en la sección 5 de [`PLAN.md`](PLAN.md).
+Más detalle de la arquitectura en [`docs/architecture.md`](docs/architecture.md).
 
 ## Puesta en marcha (desarrollo)
 
