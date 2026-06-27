@@ -119,7 +119,11 @@ Consulta [`.env.example`](.env.example) para el listado de variables.
   group con recuperación de pendientes). La ingesta publica en `earthquakes:new` y un
   worker `processing` independiente consume y actualiza métricas; WebSocket
   `/ws/earthquakes` reenvía `earthquakes:live`. La lógica de métricas no cambió.
-- [ ] Fases 9–10 — ver [`PLAN.md`](PLAN.md).
+- [x] **Fase 9 (L4)** — Arquitectura analítica en [`docs/architecture.md`](docs/architecture.md)
+  (separación OLTP/OLAP, medallion bronze/silver/gold, datasets ML, dashboards) +
+  DAG diario `parquet_export` que exporta `earthquakes` a Parquet particionado por día
+  en `data/parquet/` (idempotente por partición, consultable con DuckDB/pyarrow).
+- [ ] Fase 10 — ver [`PLAN.md`](PLAN.md).
 
 ## API
 

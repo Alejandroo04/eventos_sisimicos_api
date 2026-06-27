@@ -43,6 +43,7 @@ x-airflow-common: &airflow-common
     MONGO_DB: ${MONGO_DB:-quipux_sismos}
   volumes:
     - ./airflow/dags:/opt/airflow/dags:ro
+    - ./data:/opt/airflow/data
     - airflow_logs:/opt/airflow/logs
 
 services:
