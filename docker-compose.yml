@@ -1,0 +1,45 @@
+# Núcleo del stack. Los servicios del núcleo usan el perfil "core" para poder
+# levantar todo con `docker compose --profile core up`. La infraestructura base
+# (mongodb, redis) puede levantarse explícitamente con `docker compose up mongodb redis`.
+#
+# Los bonos viven en overlays:
+#   docker-compose.observability.yml  (L2: prometheus, grafana)
+#   docker-compose.analytics.yml      (L4: export Parquet)
+
+services:
+  mongodb:
+    image: mongo:7
+    container_name: quipux-mongodb
+    profiles: ["core"]
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  redis:
+    image: redis:7-alpine
+    container_name: quipux-redis
+    profiles: ["core"]
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+volumes:
+  mongo_data:
+  redis_data:

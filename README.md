@@ -1,0 +1,75 @@
+# Quipux — Procesamiento de eventos sísmicos en tiempo real
+
+Sistema que consume el feed público de USGS, procesa eventos sísmicos en (near) tiempo
+real, los persiste en MongoDB, genera reportes periódicos con Airflow y lo expone vía
+FastAPI. Todo el stack se levanta con Docker Compose.
+
+> Documento maestro del proyecto: [`PLAN.md`](PLAN.md). El desarrollo avanza por fases.
+
+## Stack
+
+- **Python 3.12** · FastAPI + Uvicorn
+- **MongoDB** (Motor async en la app, PyMongo sync en Airflow)
+- **Redis 7** (event bus con Streams + caché cache-aside)
+- **Apache Airflow 2.x** (LocalExecutor, metadatos en Postgres)
+- **Docker + Docker Compose**
+- structlog · Prometheus + Grafana (observabilidad) · ruff + black + pre-commit
+
+## Estructura
+
+```
+src/            código de la aplicación (config, models, database, repositories,
+                clients, events, services, api, workers, utils)
+airflow/dags/   DAGs de Airflow (reporte horario, export analítico)
+deploy/         Dockerfiles (app y airflow)
+observability/  Prometheus + Grafana (overlay L2)
+tests/          pruebas unitarias e integración
+postman/        colección Postman
+docs/           diagrama y documentación de arquitectura
+scripts/        utilidades (p. ej. bootstrap de índices)
+```
+
+Detalle completo de la estructura en la sección 5 de [`PLAN.md`](PLAN.md).
+
+## Puesta en marcha (desarrollo)
+
+1. Copia las variables de entorno de ejemplo:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Levanta la infraestructura base (MongoDB + Redis):
+
+   ```bash
+   docker compose up mongodb redis
+   ```
+
+   El núcleo completo (a medida que se implementan las fases) se levanta con el perfil
+   `core`:
+
+   ```bash
+   docker compose --profile core up
+   ```
+
+## Entorno local de desarrollo (lint y tests)
+
+```bash
+python -m venv .venv
+. .venv/Scripts/activate        # Windows (PowerShell/Git Bash)
+pip install -r requirements.txt -r requirements-dev.txt
+ruff check .
+black --check .
+pytest
+```
+
+## Configuración
+
+Toda la configuración se lee de variables de entorno (sin credenciales hardcodeadas).
+Consulta [`.env.example`](.env.example) para el listado de variables.
+
+## Estado de las fases
+
+- [x] **Fase 0** — Setup del repositorio (estructura, compose base, tooling).
+- [ ] **Fase 1** — Núcleo de datos (config, logging, modelos, Mongo, índices).
+- [ ] Fases 2–10 — ver [`PLAN.md`](PLAN.md).

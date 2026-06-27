@@ -1,0 +1,42 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# --- Virtual environments ---
+.venv/
+venv/
+env/
+
+# --- Test / coverage / caches ---
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# --- Environment / secrets ---
+.env
+*.env
+!.env.example
+
+# --- Data outputs (Parquet export, L4) ---
+data/parquet/*
+!data/parquet/.gitkeep
+
+# --- Airflow runtime ---
+airflow/logs/
+airflow/plugins/
+
+# --- IDE / tooling local state ---
+.claude/
+.idea/
+.vscode/
+
+# --- OS noise ---
+.DS_Store
+Thumbs.db

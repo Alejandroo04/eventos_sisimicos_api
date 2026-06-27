@@ -1,0 +1,27 @@
+# Runtime dependencies for the API and worker services (app image).
+# Airflow deps live in requirements-airflow.txt; dev/test tooling in requirements-dev.txt.
+
+# Web framework / ASGI server
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+
+# Validation & configuration
+pydantic==2.10.4
+pydantic-settings==2.7.1
+
+# MongoDB (async driver for app/workers)
+motor==3.6.0
+pymongo==4.9.2
+
+# Redis (event bus + cache)
+redis==5.2.1
+
+# HTTP client for the USGS feed (timeouts + retries)
+httpx==0.28.1
+tenacity==9.0.0
+
+# Structured logging
+structlog==24.4.0
+
+# Observability (L2): Prometheus instrumentation for FastAPI
+prometheus-fastapi-instrumentator==7.0.2

@@ -1,0 +1,9 @@
+# Extra dependencies layered on top of the official apache/airflow image
+# (see deploy/Dockerfile.airflow). Airflow itself is provided by the base image,
+# so it is intentionally NOT pinned here to respect the image's constraints file.
+
+# Sync Mongo driver for DAG tasks
+pymongo==4.9.2
+
+# Parquet export (L4 analytics)
+pyarrow==18.1.0
