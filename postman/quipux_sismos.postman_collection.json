@@ -1,0 +1,131 @@
+{
+  "info": {
+    "name": "Quipux — Eventos sísmicos",
+    "description": "API REST de eventos sísmicos USGS: earthquakes, metrics, reports, health y métricas Prometheus. Ajusta la variable base_url.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8000" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/health",
+          "host": ["{{base_url}}"],
+          "path": ["health"]
+        }
+      }
+    },
+    {
+      "name": "Earthquakes - lista (filtros + paginación + orden)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/earthquakes?min_magnitude=2&sort_by=magnitude&order=desc&page=1&page_size=50",
+          "host": ["{{base_url}}"],
+          "path": ["earthquakes"],
+          "query": [
+            { "key": "min_magnitude", "value": "2" },
+            { "key": "max_magnitude", "value": "", "disabled": true },
+            { "key": "start_time", "value": "", "disabled": true },
+            { "key": "end_time", "value": "", "disabled": true },
+            { "key": "region", "value": "", "disabled": true },
+            { "key": "location", "value": "", "disabled": true },
+            { "key": "sort_by", "value": "magnitude" },
+            { "key": "order", "value": "desc" },
+            { "key": "page", "value": "1" },
+            { "key": "page_size", "value": "50" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Earthquakes - detalle",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/earthquakes/:event_id",
+          "host": ["{{base_url}}"],
+          "path": ["earthquakes", ":event_id"],
+          "variable": [
+            { "key": "event_id", "value": "us7000xxxx" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Metrics - lista (última o rango)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/metrics?limit=24",
+          "host": ["{{base_url}}"],
+          "path": ["metrics"],
+          "query": [
+            { "key": "start", "value": "", "disabled": true },
+            { "key": "end", "value": "", "disabled": true },
+            { "key": "limit", "value": "24" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Metrics - ventana",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/metrics/:window",
+          "host": ["{{base_url}}"],
+          "path": ["metrics", ":window"],
+          "variable": [
+            { "key": "window", "value": "2026-06-17T10" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Reports - lista (última o rango)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/reports?limit=24",
+          "host": ["{{base_url}}"],
+          "path": ["reports"],
+          "query": [
+            { "key": "start", "value": "", "disabled": true },
+            { "key": "end", "value": "", "disabled": true },
+            { "key": "limit", "value": "24" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Reports - ventana",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/reports/:report_date",
+          "host": ["{{base_url}}"],
+          "path": ["reports", ":report_date"],
+          "variable": [
+            { "key": "report_date", "value": "2026-06-17T10" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Prometheus metrics (API)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/internal/metrics",
+          "host": ["{{base_url}}"],
+          "path": ["internal", "metrics"]
+        }
+      }
+    }
+  ]
+}

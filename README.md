@@ -123,7 +123,9 @@ Consulta [`.env.example`](.env.example) para el listado de variables.
   (separación OLTP/OLAP, medallion bronze/silver/gold, datasets ML, dashboards) +
   DAG diario `parquet_export` que exporta `earthquakes` a Parquet particionado por día
   en `data/parquet/` (idempotente por partición, consultable con DuckDB/pyarrow).
-- [ ] Fase 10 — ver [`PLAN.md`](PLAN.md).
+- [x] **Fase 10** — Calidad y entregables: suite de tests (unit + integración), README
+  completo con decisiones justificadas, colección Postman, diagrama de arquitectura
+  (Mermaid + SVG) y `Makefile`.
 
 ## API
 
@@ -178,3 +180,88 @@ Filtros de `/earthquakes`: `min_magnitude`, `max_magnitude`, `start_time`, `end_
 (ISO 8601), `region`, `location` (substring case-insensitive), `sort_by` ∈
 {`event_time`, `magnitude`}, `order` ∈ {`asc`, `desc`}, `page` (≥1), `page_size`
 (≤200).
+
+## Colección Postman
+
+En [`postman/quipux_sismos.postman_collection.json`](postman/quipux_sismos.postman_collection.json)
+hay una colección con todos los endpoints. Impórtala en Postman y ajusta la variable
+`base_url` (por defecto `http://localhost:8000`).
+
+## Tests
+
+```bash
+pip install -r requirements.txt -r requirements-dev.txt
+ruff check .
+black --check .
+pytest
+```
+
+La suite combina **tests unitarios** (modelos, transformación GeoJSON, buckets, cliente
+USGS mockeado con `httpx.MockTransport`, lógica de métricas, caché) e **integración**
+(creación idempotente de índices, dedup de ingesta, métricas incrementales, API con
+`httpx.ASGITransport`, cache-aside con Redis, bus de Redis Streams). Los tests de
+integración se **omiten automáticamente** si MongoDB/Redis no están accesibles, así que
+`pytest` pasa también sin infraestructura. Para ejercerlos, levanta MongoDB y Redis y
+exporta `MONGO_URI=mongodb://localhost:27017`.
+
+## Diagrama de arquitectura
+
+Diagrama (Mermaid, renderizado por GitHub) y propuesta analítica en
+[`docs/architecture.md`](docs/architecture.md); export en
+[`docs/architecture.svg`](docs/architecture.svg).
+
+## Atajos (Makefile)
+
+```bash
+make up            # núcleo (docker compose --profile core up)
+make down          # baja el stack
+make obs           # núcleo + observabilidad (Prometheus + Grafana)
+make logs          # logs de todos los servicios
+make test          # pytest
+make lint          # ruff + black --check
+make fmt           # ruff --fix + black
+make init-db       # crea índices (idempotente)
+make smoke         # down -v + up limpio del núcleo
+```
+
+## Decisiones técnicas y justificaciones
+
+> **Por qué MongoDB.** Los eventos sísmicos son documentos semiestructurados y de esquema
+> variable (campos opcionales como `mag`); MongoDB absorbe escrituras de streaming con
+> baja fricción y el `upsert` por `event_id` resuelve deduplicación y revisiones de
+> eventos en una sola operación. Las métricas por ventana horaria mapean naturalmente a un
+> documento actualizable atómicamente, y el *aggregation framework* cubre los reportes.
+> Para volumen histórico, el *sharding* ofrece escalado horizontal.
+>
+> **Modelado e índices.** `earthquakes` indexa `event_id` (único, dedup), `event_time`
+> (rangos/orden, el acceso más frecuente), `magnitude`, y un compuesto
+> `(event_time, magnitude)` para el patrón filtro temporal + umbral de magnitud; `geo`
+> 2dsphere habilita consultas geoespaciales. `metrics` usa la ventana como `_id` para
+> acceso directo O(1). `hourly_reports` usa la ventana como `_id` para que el DAG sea
+> idempotente.
+>
+> **Métricas en tiempo real.** Se actualizan incrementalmente con operadores atómicos
+> (`$inc`, `$max`, `$min`) guardando `sum_magnitude` y `earthquake_count`; el promedio se
+> deriva en lectura para evitar *drift* de punto flotante y condiciones de carrera. Así se
+> evita recalcular la colección completa por evento.
+>
+> **Diseño desacoplado (SOLID).** El patrón Repository con inyección de dependencias
+> invierte la dependencia hacia interfaces (DIP). El bus de eventos (Redis Streams)
+> desacopla ingesta de procesamiento: cada servicio tiene una única responsabilidad y se
+> escala de forma independiente. Cambiar a Kafka sería sustituir un adaptador sin tocar la
+> lógica de negocio.
+>
+> **Redis Streams sobre Kafka.** Para este volumen, Redis Streams ofrece procesamiento
+> orientado a eventos con *consumer groups*, *replay* y *backpressure*, reutilizando el
+> Redis de caché y reduciendo la complejidad operativa. Kafka queda como ruta de escalado
+> para *throughput* muy alto y retención prolongada.
+
+### Gotchas del feed USGS contemplados
+
+- Coordenadas GeoJSON en orden `[longitud, latitud, profundidad]` (no invertir).
+- `time`/`updated` en epoch **milisegundos** → `datetime` UTC.
+- El feed `all_hour` reenvía la última hora: la dedup por `event_id` es obligatoria.
+- USGS **revisa** eventos: el `upsert` actualiza; `ingested_at` se preserva con
+  `$setOnInsert`.
+- `mag` puede ser `null` → opcional y excluido del cálculo de métricas.
+- `region` = texto tras `" of "` en `place` (heurística), o `place` completo.
