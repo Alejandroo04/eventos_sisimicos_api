@@ -10,7 +10,7 @@ scrape_configs:
 
   - job_name: workers
     static_configs:
-      - targets: ["ingestion:9001"]
+      - targets: ["ingestion:9001", "processing:9001"]
 
   - job_name: prometheus
     static_configs:

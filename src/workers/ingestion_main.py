@@ -1,7 +1,9 @@
-"""Entrypoint for the ingestion worker (PLAN 5 / 7).
+"""Entrypoint for the ingestion worker (PLAN 5 / 7 / 8).
 
 Wires settings -> Mongo -> repository -> USGS client -> ingestion service and
-runs the poll loop until SIGINT/SIGTERM, closing resources cleanly.
+runs the poll loop until SIGINT/SIGTERM, closing resources cleanly. New events
+are published to the Redis Stream (L3); an independent processing worker consumes
+them.
 
 Run with: ``python -m src.workers.ingestion_main``
 """
@@ -14,16 +16,16 @@ import signal
 
 import structlog
 from prometheus_client import start_http_server
+from redis.asyncio import from_url as redis_from_url
 
 from src.clients.usgs_client import USGSClient
 from src.config.logging import configure_logging, get_logger
 from src.config.settings import get_settings
 from src.database.mongodb import mongo_lifespan
+from src.events.redis_bus import RedisStreamBus
+from src.models.earthquake import Earthquake
 from src.repositories.earthquake_repository import MongoEarthquakeRepository
-from src.repositories.metric_repository import MongoMetricRepository
 from src.services.ingestion_service import IngestionService
-from src.services.metrics_service import MetricsService
-from src.services.processing_service import ProcessingService
 
 
 async def main() -> None:
@@ -43,16 +45,15 @@ async def main() -> None:
         with contextlib.suppress(NotImplementedError):
             loop.add_signal_handler(sig, stop_event.set)
 
+    redis = redis_from_url(settings.redis_url, decode_responses=True)
+    bus = RedisStreamBus(redis)
+
+    async def publish_new_event(earthquake: Earthquake) -> None:
+        await bus.publish(settings.events_stream, earthquake.model_dump(mode="json"))
+
     async with mongo_lifespan(settings) as db:
         repository = MongoEarthquakeRepository(db)
-        metric_repository = MongoMetricRepository(db)
         await repository.ensure_indexes()
-        await metric_repository.ensure_indexes()
-
-        # Fase 3: processing runs in-line (ingestion calls it directly). In Fase 8
-        # this seam becomes a Redis Streams publish + independent consumer.
-        metrics_service = MetricsService(metric_repository)
-        processing_service = ProcessingService(metrics_service)
 
         client = USGSClient(
             settings.usgs_feed_url,
@@ -63,12 +64,13 @@ async def main() -> None:
             client,
             repository,
             poll_interval=settings.poll_interval_seconds,
-            on_new_event=processing_service.process_event,
+            on_new_event=publish_new_event,  # L3: publish to the bus
         )
         try:
             await service.run_forever(stop_event)
         finally:
             await client.aclose()
+            await redis.aclose()
 
     logger.info("ingestion_worker_exit")
 

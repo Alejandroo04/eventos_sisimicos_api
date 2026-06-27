@@ -18,7 +18,7 @@ from prometheus_fastapi_instrumentator import Instrumentator
 from pymongo.errors import PyMongoError
 from redis.asyncio import from_url as redis_from_url
 
-from src.api.routes import earthquakes, health, metrics, reports
+from src.api.routes import earthquakes, health, metrics, reports, ws
 from src.config.logging import configure_logging, get_logger
 from src.config.settings import get_settings
 from src.database.indexes import ensure_indexes
@@ -78,6 +78,7 @@ app.include_router(health.router)
 app.include_router(earthquakes.router)
 app.include_router(metrics.router)
 app.include_router(reports.router)
+app.include_router(ws.router)
 
 # Prometheus metrics for the API at /internal/metrics (avoids clashing with the
 # business /metrics endpoint).

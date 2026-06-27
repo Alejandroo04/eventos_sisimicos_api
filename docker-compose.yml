@@ -119,6 +119,22 @@ services:
         condition: service_healthy
     command: ["python", "-m", "src.workers.ingestion_main"]
 
+  processing:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.app
+    image: quipux-app
+    container_name: quipux-processing
+    profiles: ["core"]
+    restart: unless-stopped
+    environment: *app-env
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["python", "-m", "src.workers.processing_main"]
+
   airflow-postgres:
     image: postgres:16
     container_name: quipux-airflow-postgres

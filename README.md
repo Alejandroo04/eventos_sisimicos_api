@@ -115,7 +115,11 @@ Consulta [`.env.example`](.env.example) para el listado de variables.
   `earthquake_magnitude`) expuestas por el worker, y overlay
   `docker-compose.observability.yml` con Prometheus + Grafana (datasource y dashboard
   provisionados).
-- [ ] Fases 8–10 — ver [`PLAN.md`](PLAN.md).
+- [x] **Fase 8 (L3)** — Event-driven: `events/redis_bus.py` (Redis Streams + consumer
+  group con recuperación de pendientes). La ingesta publica en `earthquakes:new` y un
+  worker `processing` independiente consume y actualiza métricas; WebSocket
+  `/ws/earthquakes` reenvía `earthquakes:live`. La lógica de métricas no cambió.
+- [ ] Fases 9–10 — ver [`PLAN.md`](PLAN.md).
 
 ## API
 
@@ -131,8 +135,13 @@ Con el stack levantado (`docker compose --profile core up`), la API queda en
 | GET | `/metrics/{window}` | Métrica de una ventana (`2026-06-17T10`) |
 | GET | `/reports` | Reportes horarios (último o rango) |
 | GET | `/reports/{report_date}` | Reporte de una ventana |
+| WS | `/ws/earthquakes` | Stream de eventos sísmicos en vivo (L3) |
+| GET | `/internal/metrics` | Métricas Prometheus de la API (L2) |
 
 Documentación interactiva (Swagger UI) en `http://localhost:8000/docs`.
+
+El WebSocket `/ws/earthquakes` emite cada evento nuevo en cuanto el worker de
+procesamiento lo publica (se puede probar con `wscat -c ws://localhost:8000/ws/earthquakes`).
 
 ## Airflow
 
