@@ -33,7 +33,6 @@ airflow/logs/
 airflow/plugins/
 
 # --- IDE / tooling local state ---
-.claude/
 .idea/
 .vscode/
 
