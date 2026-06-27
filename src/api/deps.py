@@ -11,6 +11,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
+from src.api.cache import Cache
 from src.repositories.base import (
     EarthquakeRepository,
     MetricRepository,
@@ -41,6 +42,14 @@ def get_report_repository(db: DbDep) -> ReportRepository:
     return MongoReportRepository(db)
 
 
+def get_cache(request: Request) -> Cache:
+    """Return a cache bound to the app's Redis client (no-op if unavailable)."""
+    redis = getattr(request.app.state, "redis", None)
+    ttl = getattr(request.app.state, "cache_ttl", 45)
+    return Cache(redis, ttl)
+
+
 EarthquakeRepoDep = Annotated[EarthquakeRepository, Depends(get_earthquake_repository)]
 MetricRepoDep = Annotated[MetricRepository, Depends(get_metric_repository)]
 ReportRepoDep = Annotated[ReportRepository, Depends(get_report_repository)]
+CacheDep = Annotated[Cache, Depends(get_cache)]

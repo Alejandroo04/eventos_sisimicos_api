@@ -9,10 +9,13 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from uuid import uuid4
 
+import structlog
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from pymongo.errors import PyMongoError
+from redis.asyncio import from_url as redis_from_url
 
 from src.api.routes import earthquakes, health, metrics, reports
 from src.config.logging import configure_logging, get_logger
@@ -27,14 +30,21 @@ logger = get_logger(__name__)
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     configure_logging(settings.log_level)
+    structlog.contextvars.bind_contextvars(service="api")
+
     db = mongo.connect(settings)
     await ensure_indexes(db)
+    redis = redis_from_url(settings.redis_url, decode_responses=True)
+
     app.state.db = db
+    app.state.redis = redis
+    app.state.cache_ttl = settings.cache_ttl_seconds
     app.state.settings = settings
     logger.info("api_started")
     try:
         yield
     finally:
+        await redis.aclose()
         mongo.close()
         logger.info("api_stopped")
 
@@ -45,6 +55,16 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+
+
+@app.middleware("http")
+async def logging_context(request: Request, call_next):
+    """Bind per-request log context (service + request_id) for every log line."""
+    structlog.contextvars.bind_contextvars(service="api", request_id=uuid4().hex[:8])
+    try:
+        return await call_next(request)
+    finally:
+        structlog.contextvars.clear_contextvars()
 
 
 @app.exception_handler(PyMongoError)

@@ -19,6 +19,9 @@ import asyncio
 import contextlib
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from uuid import uuid4
+
+import structlog
 
 from src.clients.usgs_client import USGSClient
 from src.config.logging import get_logger
@@ -58,6 +61,10 @@ class IngestionService:
 
     async def run_once(self) -> IngestionStats:
         """Run a single ingestion cycle and return its stats."""
+        with structlog.contextvars.bound_contextvars(run_id=uuid4().hex[:8]):
+            return await self._run_cycle()
+
+    async def _run_cycle(self) -> IngestionStats:
         features = await self.client.fetch_features()
         new = updated = errors = 0
 

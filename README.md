@@ -105,7 +105,11 @@ Consulta [`.env.example`](.env.example) para el listado de variables.
   compose con `Dockerfile.airflow`; DAG horario `hourly_report` que agrega la ventana
   anterior, calcula `top_locations` por frecuencia de `region` y hace upsert idempotente
   en `hourly_reports`.
-- [ ] Fases 6–10 — ver [`PLAN.md`](PLAN.md).
+- [x] **Fase 6 (L1)** — Caché Redis cache-aside en `/metrics` y `/reports` (TTL
+  configurable, degradación elegante si Redis falla) y logging estructurado con contexto
+  (`service`, `run_id` en la ingesta; `service`, `request_id` por petición en la API).
+  Cliente Motor como pool único (singleton) y Pydantic v2 en toda la frontera.
+- [ ] Fases 7–10 — ver [`PLAN.md`](PLAN.md).
 
 ## API
 

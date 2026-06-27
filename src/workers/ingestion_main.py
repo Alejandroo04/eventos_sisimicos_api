@@ -12,6 +12,8 @@ import asyncio
 import contextlib
 import signal
 
+import structlog
+
 from src.clients.usgs_client import USGSClient
 from src.config.logging import configure_logging, get_logger
 from src.config.settings import get_settings
@@ -26,6 +28,7 @@ from src.services.processing_service import ProcessingService
 async def main() -> None:
     settings = get_settings()
     configure_logging(settings.log_level)
+    structlog.contextvars.bind_contextvars(service="ingestion")
     logger = get_logger("workers.ingestion")
 
     stop_event = asyncio.Event()
