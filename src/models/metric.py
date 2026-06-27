@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 
 from src.config.constants import empty_buckets
 
@@ -26,6 +26,18 @@ class MetricWindow(BaseModel):
     max_magnitude: float | None = None
     min_magnitude: float | None = None
     buckets: dict[str, int] = Field(default_factory=empty_buckets)
+
+    @field_validator("buckets", mode="before")
+    @classmethod
+    def _merge_buckets(cls, value: dict[str, int] | None) -> dict[str, int]:
+        """Fill missing buckets with 0.
+
+        Incremental ``$inc`` only creates the keys it touches, so a stored
+        document may hold a partial ``buckets`` map; normalise it on read.
+        """
+        if not value:
+            return empty_buckets()
+        return {**empty_buckets(), **value}
 
     @computed_field  # type: ignore[prop-decorator]
     @property

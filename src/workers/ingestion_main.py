@@ -17,7 +17,10 @@ from src.config.logging import configure_logging, get_logger
 from src.config.settings import get_settings
 from src.database.mongodb import mongo_lifespan
 from src.repositories.earthquake_repository import MongoEarthquakeRepository
+from src.repositories.metric_repository import MongoMetricRepository
 from src.services.ingestion_service import IngestionService
+from src.services.metrics_service import MetricsService
+from src.services.processing_service import ProcessingService
 
 
 async def main() -> None:
@@ -34,7 +37,14 @@ async def main() -> None:
 
     async with mongo_lifespan(settings) as db:
         repository = MongoEarthquakeRepository(db)
+        metric_repository = MongoMetricRepository(db)
         await repository.ensure_indexes()
+        await metric_repository.ensure_indexes()
+
+        # Fase 3: processing runs in-line (ingestion calls it directly). In Fase 8
+        # this seam becomes a Redis Streams publish + independent consumer.
+        metrics_service = MetricsService(metric_repository)
+        processing_service = ProcessingService(metrics_service)
 
         client = USGSClient(
             settings.usgs_feed_url,
@@ -45,6 +55,7 @@ async def main() -> None:
             client,
             repository,
             poll_interval=settings.poll_interval_seconds,
+            on_new_event=processing_service.process_event,
         )
         try:
             await service.run_forever(stop_event)

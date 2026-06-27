@@ -91,4 +91,9 @@ Consulta [`.env.example`](.env.example) para el listado de variables.
   con upsert/dedup por `event_id`, servicio de ingesta (poll periódico, transform
   GeoJSON→dominio, emisión de eventos nuevos vía handler inyectado), worker
   dockerizado y servicio `ingestion` en compose.
-- [ ] Fases 3–10 — ver [`PLAN.md`](PLAN.md).
+- [x] **Fase 3** — Procesamiento en tiempo real: `MetricRepository` con update atómico
+  (`$inc`/`$max`/`$min`) por ventana horaria, `MetricsService` (clasificación por
+  buckets) y `ProcessingService` (omite magnitud nula, seam para el stream en vivo).
+  El procesamiento se invoca en línea desde la ingesta; el promedio se deriva en
+  lectura.
+- [ ] Fases 4–10 — ver [`PLAN.md`](PLAN.md).
