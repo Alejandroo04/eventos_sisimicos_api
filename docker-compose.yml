@@ -23,6 +23,28 @@ x-app-env: &app-env
   EVENTS_STREAM: ${EVENTS_STREAM:-earthquakes:new}
   LIVE_STREAM: ${LIVE_STREAM:-earthquakes:live}
 
+# Shared Airflow config (LocalExecutor + Postgres metadata). The DAG reads
+# MONGO_URI/MONGO_DB to write hourly reports.
+x-airflow-common: &airflow-common
+  build:
+    context: .
+    dockerfile: deploy/Dockerfile.airflow
+  image: quipux-airflow
+  profiles: ["core"]
+  environment: &airflow-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@airflow-postgres/airflow
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+    AIRFLOW__CORE__FERNET_KEY: ""
+    AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY:-quipux-airflow-secret}
+    AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "true"
+    MONGO_URI: ${MONGO_URI:-mongodb://mongodb:27017}
+    MONGO_DB: ${MONGO_DB:-quipux_sismos}
+  volumes:
+    - ./airflow/dags:/opt/airflow/dags:ro
+    - airflow_logs:/opt/airflow/logs
+
 services:
   mongodb:
     image: mongo:7
@@ -97,6 +119,74 @@ services:
         condition: service_healthy
     command: ["python", "-m", "src.workers.ingestion_main"]
 
+  airflow-postgres:
+    image: postgres:16
+    container_name: quipux-airflow-postgres
+    profiles: ["core"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes:
+      - airflow_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  airflow-init:
+    <<: *airflow-common
+    container_name: quipux-airflow-init
+    restart: on-failure
+    depends_on:
+      airflow-postgres:
+        condition: service_healthy
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        airflow db migrate
+        airflow users create \
+          --username "${AIRFLOW_ADMIN_USER:-admin}" \
+          --password "${AIRFLOW_ADMIN_PASSWORD:-admin}" \
+          --firstname Admin --lastname User --role Admin \
+          --email admin@example.com || true
+
+  airflow-scheduler:
+    <<: *airflow-common
+    container_name: quipux-airflow-scheduler
+    restart: unless-stopped
+    command: scheduler
+    depends_on:
+      airflow-postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+
+  airflow-webserver:
+    <<: *airflow-common
+    container_name: quipux-airflow-webserver
+    restart: unless-stopped
+    command: webserver
+    ports:
+      - "8080:8080"
+    depends_on:
+      airflow-postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+
 volumes:
   mongo_data:
   redis_data:
+  airflow_pg_data:
+  airflow_logs:

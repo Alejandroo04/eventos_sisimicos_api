@@ -5,5 +5,4 @@
 # Sync Mongo driver for DAG tasks
 pymongo==4.9.2
 
-# Parquet export (L4 analytics)
-pyarrow==18.1.0
+# Parquet export (L4 analytics) is added in Fase 9.

@@ -1,0 +1,6 @@
+# Airflow image: official base + the extra deps the DAGs need (sync PyMongo).
+# Airflow itself comes from the base image, so its constraints are respected.
+FROM apache/airflow:2.10.4-python3.12
+
+COPY requirements-airflow.txt /requirements-airflow.txt
+RUN pip install --no-cache-dir -r /requirements-airflow.txt

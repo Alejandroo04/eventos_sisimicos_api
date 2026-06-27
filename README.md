@@ -100,7 +100,12 @@ Consulta [`.env.example`](.env.example) para el listado de variables.
   `earthquakes` (filtros, orden por whitelist y paginación `limit/offset` con `total`),
   `metrics`, `reports` y `health`; schemas Pydantic de request/respuesta; OpenAPI en
   `/docs`; manejo de errores (404, 422, 503). Servicio `api` en compose.
-- [ ] Fases 5–10 — ver [`PLAN.md`](PLAN.md).
+- [x] **Fase 5** — Airflow (LocalExecutor + metadatos en Postgres): servicios
+  `airflow-postgres`, `airflow-init`, `airflow-scheduler` y `airflow-webserver` en
+  compose con `Dockerfile.airflow`; DAG horario `hourly_report` que agrega la ventana
+  anterior, calcula `top_locations` por frecuencia de `region` y hace upsert idempotente
+  en `hourly_reports`.
+- [ ] Fases 6–10 — ver [`PLAN.md`](PLAN.md).
 
 ## API
 
@@ -118,6 +123,18 @@ Con el stack levantado (`docker compose --profile core up`), la API queda en
 | GET | `/reports/{report_date}` | Reporte de una ventana |
 
 Documentación interactiva (Swagger UI) en `http://localhost:8000/docs`.
+
+## Airflow
+
+La UI de Airflow queda en `http://localhost:8080` (usuario/clave por defecto:
+`admin`/`admin`). El DAG `hourly_report` corre cada hora (`@hourly`, `catchup=False`):
+agrega la ventana horaria anterior de `earthquakes`, calcula `top_locations` por
+frecuencia de `region` y hace upsert idempotente en `hourly_reports` (re-ejecutar no
+duplica). Para dispararlo manualmente:
+
+```bash
+docker exec quipux-airflow-scheduler airflow dags trigger hourly_report
+```
 
 Filtros de `/earthquakes`: `min_magnitude`, `max_magnitude`, `start_time`, `end_time`
 (ISO 8601), `region`, `location` (substring case-insensitive), `sort_by` ∈
