@@ -96,4 +96,30 @@ Consulta [`.env.example`](.env.example) para el listado de variables.
   buckets) y `ProcessingService` (omite magnitud nula, seam para el stream en vivo).
   El procesamiento se invoca en línea desde la ingesta; el promedio se deriva en
   lectura.
-- [ ] Fases 4–10 — ver [`PLAN.md`](PLAN.md).
+- [x] **Fase 4** — API REST (FastAPI): app con lifespan (cliente Motor), routers de
+  `earthquakes` (filtros, orden por whitelist y paginación `limit/offset` con `total`),
+  `metrics`, `reports` y `health`; schemas Pydantic de request/respuesta; OpenAPI en
+  `/docs`; manejo de errores (404, 422, 503). Servicio `api` en compose.
+- [ ] Fases 5–10 — ver [`PLAN.md`](PLAN.md).
+
+## API
+
+Con el stack levantado (`docker compose --profile core up`), la API queda en
+`http://localhost:8000`:
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/health` | Liveness + readiness de MongoDB |
+| GET | `/earthquakes` | Lista paginada con filtros y orden |
+| GET | `/earthquakes/{event_id}` | Detalle de un evento |
+| GET | `/metrics` | Métricas por ventana horaria (última o rango) |
+| GET | `/metrics/{window}` | Métrica de una ventana (`2026-06-17T10`) |
+| GET | `/reports` | Reportes horarios (último o rango) |
+| GET | `/reports/{report_date}` | Reporte de una ventana |
+
+Documentación interactiva (Swagger UI) en `http://localhost:8000/docs`.
+
+Filtros de `/earthquakes`: `min_magnitude`, `max_magnitude`, `start_time`, `end_time`
+(ISO 8601), `region`, `location` (substring case-insensitive), `sort_by` ∈
+{`event_time`, `magnitude`}, `order` ∈ {`asc`, `desc`}, `page` (≥1), `page_size`
+(≤200).

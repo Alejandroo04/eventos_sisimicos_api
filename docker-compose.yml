@@ -17,6 +17,8 @@ x-app-env: &app-env
   USGS_REQUEST_TIMEOUT_SECONDS: ${USGS_REQUEST_TIMEOUT_SECONDS:-10}
   USGS_MAX_RETRIES: ${USGS_MAX_RETRIES:-3}
   LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  API_HOST: ${API_HOST:-0.0.0.0}
+  API_PORT: ${API_PORT:-8000}
   CACHE_TTL_SECONDS: ${CACHE_TTL_SECONDS:-45}
   EVENTS_STREAM: ${EVENTS_STREAM:-earthquakes:new}
   LIVE_STREAM: ${LIVE_STREAM:-earthquakes:live}
@@ -54,6 +56,30 @@ services:
       timeout: 5s
       retries: 5
       start_period: 5s
+
+  api:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.app
+    image: quipux-app
+    container_name: quipux-api
+    profiles: ["core"]
+    restart: unless-stopped
+    environment: *app-env
+    ports:
+      - "8000:8000"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["uvicorn", "src.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
 
   ingestion:
     build:
