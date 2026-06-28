@@ -40,26 +40,22 @@ Más detalle de la arquitectura en [`docs/architecture.md`](docs/architecture.md
    cp .env.example .env
    ```
 
-2. Levanta la infraestructura base (MongoDB + Redis):
+2. Levanta toda la solución:
 
    ```bash
-   docker compose up mongodb redis
+   docker compose up
    ```
 
-   El núcleo completo (a medida que se implementan las fases) se levanta con el perfil
-   `core`. Hoy incluye MongoDB, Redis y el **worker de ingesta**, que crea los índices,
-   consulta el feed USGS cada `POLL_INTERVAL_SECONDS` (180 s) y hace upsert con dedup
-   por `event_id`:
+   Esto inicia MongoDB, Redis, la API, los workers de ingesta y procesamiento y
+   Airflow. El compose trae valores por defecto, así que **arranca desde cero aunque
+   no exista `.env`**. Para un arranque mínimo (servicios obligatorios del enunciado):
 
    ```bash
-   docker compose --profile core up
+   docker compose up mongodb redis api ingestion
    ```
 
-   El compose trae valores por defecto, así que arranca desde cero aunque no exista
-   `.env`.
-
-3. (Opcional) Crea los índices de MongoDB manualmente. Es idempotente y el worker de
-   ingesta ya lo hace al arrancar:
+3. (Opcional) Crea los índices de MongoDB manualmente. Es idempotente y los workers ya
+   lo hacen al arrancar:
 
    ```bash
    python -m scripts.init_db
@@ -130,7 +126,7 @@ Consulta [`.env.example`](.env.example) para el listado de variables.
 
 ## API
 
-Con el stack levantado (`docker compose --profile core up`), la API queda en
+Con el stack levantado (`docker compose up`), la API queda en
 `http://localhost:8000`:
 
 | Método | Ruta | Descripción |
@@ -168,7 +164,7 @@ Overlay opcional con Prometheus + Grafana:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.observability.yml \
-    --profile core --profile observability up
+    --profile observability up
 ```
 
 - Prometheus en `http://localhost:9090` (scrapea la API en `/internal/metrics` y el
@@ -214,7 +210,7 @@ Diagrama (Mermaid, renderizado por GitHub) y propuesta analítica en
 ## Atajos (Makefile)
 
 ```bash
-make up            # núcleo (docker compose --profile core up)
+make up            # toda la solución (docker compose up)
 make down          # baja el stack
 make obs           # núcleo + observabilidad (Prometheus + Grafana)
 make logs          # logs de todos los servicios
